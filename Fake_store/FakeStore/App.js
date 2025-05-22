@@ -4,13 +4,22 @@ import Categories from "./src/Screens/Categories";
 import Products from "./src/Screens/Products"
 import Product_Details from "./src/Screens/Product_Details"
 import Cart from "./src/Screens/Cart"
+import Login from "./src/Screens/Login"
+import SignUp from "./src/Screens/SignUp"
+import User from "./src/Screens/User"
+import Orders from "./src/Screens/Orders";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs"
 import { Ionicons } from "@expo/vector-icons";
 import { Provider } from 'react-redux';
 import { store } from './src/Cart/store';
 import { useSelector } from 'react-redux';
 import { View,Text } from "react-native";
+import { selectNewOrdersCount } from "./src/Cart/ordersSlice";
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from "react";
 
+
+SplashScreen.preventAutoHideAsync(); // 👈 prevent auto-hiding
 
 const Stack = createStackNavigator()
 const Tab = createBottomTabNavigator();
@@ -20,17 +29,33 @@ function HomeStack() {
       <Stack.Screen name="Categories" component={Categories} />
       <Stack.Screen name="Products" component={Products} />
       <Stack.Screen name="Product_Details" component={Product_Details} />
+      <Stack.Screen name="User" component={User} />
     </Stack.Navigator>
   );
 }
 
-function MyTabs() {
+function UserTabScreen() {
+  const loggedIn = useSelector((state) => state.auth.loggedIn);
+  return loggedIn ? <User /> : <LoginStack />;
+}
 
+function LoginStack() {
+  return (
+    <Stack.Navigator screenOptions={{headerShown:false}} >
+      <Stack.Screen name="Login" component={Login} />
+      <Stack.Screen name="SignUp" component={SignUp} />
+    </Stack.Navigator>
+  );
+}
+function MyTabs() {
+  const loggedIn = useSelector((state) => state.auth.loggedIn);
   const cartItems = useSelector((state) => state.cart.items);
   const cartItemCount = cartItems.reduce((total, item) => total + item.quantity, 0); // Calculate the total quantity of items in the cart
+  const newOrdersCount = useSelector(selectNewOrdersCount);
 
   return (
     <Tab.Navigator
+    initialRouteName="User"
       screenOptions={({ route,}) => ({
         tabBarIcon: ({ focused, color, size }) => {
           let iconName;
@@ -39,6 +64,13 @@ function MyTabs() {
           } else if (route.name === "Cart") {
             iconName = focused ? "cart" : "cart-outline";
           }
+
+          else if (route.name ==="User"){
+            iconName=focused ? "home" : "home-outline";
+          }
+          
+          
+          
 
        
           return (
@@ -76,21 +108,76 @@ function MyTabs() {
       }}
      
     >
-      <Tab.Screen name="Products" component={HomeStack} options={{ headerShown: false }}  />
-      <Tab.Screen name="Cart" component={Cart} screenOptions={{ headerShown: false }} />
+      <Tab.Screen name="Products" component={HomeStack}  listeners={({ navigation }) => ({
+    tabPress: (e) => {
+      const state = store.getState();
+      if (!state.auth.loggedIn) {
+        e.preventDefault();
+        alert("Please log in continue.");
+      }
+    },
+  })} options={{ headerShown: false }}  />
+      <Tab.Screen name="Cart" component={Cart}  listeners={({ navigation }) => ({
+    tabPress: (e) => {
+      const state = store.getState();
+      if (!state.auth.loggedIn) {
+        e.preventDefault();
+        alert("Please log in to continue.");
+      }
+    },
+  })} screenOptions={{ headerShown: false }} />  
+   
+<Tab.Screen 
+  name="User" 
+  component={UserTabScreen} 
+  options={{ headerShown: false }}
+  
+/>
+    <Tab.Screen name="Orders" component={Orders}  options={{
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="shopping-cart" size={size} color={color} />
+          ),
+          tabBarLabel: 'Orders',
+          tabBarBadge: loggedIn && newOrdersCount > 0 ? newOrdersCount : null, // Show badge if there are new orders
+        }} listeners={({ navigation }) => ({
+    tabPress: (e) => {
+      const state = store.getState();
+      if (!state.auth.loggedIn) {
+        e.preventDefault();
+        alert("Please log in to view your orders.");
+      }
+    },
+  })} screenOptions={{ headerShown: false }} />
     </Tab.Navigator>
   );
 }
 
 
-export default function App(){       
+export default function App(){     
+  useEffect(() => {
+    const prepare = async () => {
+      // Wait a few seconds
+      console.log("Preparing splash screen...");
+      await new Promise(resolve => setTimeout(resolve, 3000));
+
+      // Then hide the splash screen
+      console.log("Hiding splash screen...");
+      await SplashScreen.hideAsync();
+    };
+
+    prepare();
+  }, []);
+
   return(
     <Provider store={store}>
     <NavigationContainer>
-    <MyTabs />
+     <AppNavigator/>
   </NavigationContainer>
   </Provider>
     
   )
+}
+function AppNavigator() {
+return <MyTabs />;
 }
 

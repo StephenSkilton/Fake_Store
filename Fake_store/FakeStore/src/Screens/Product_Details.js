@@ -3,15 +3,19 @@ import { useState,useEffect } from 'react';
 import { NavigationContainer } from "@react-navigation/native";
 import { createStackNavigator } from "@react-navigation/stack";
 import Ionicons from "react-native-vector-icons/Ionicons"
-import { useDispatch } from 'react-redux';
+import { useDispatch,useSelector } from 'react-redux';
 import { addToCart } from '../Cart/cartSlice';
+import {addToServerCart } from '../API/CartApi';
+
 
 
 export default function Product_Details({ route,navigation }){       
     const { id } = route.params;
     const [product,setProduct]=useState([]);
     const [isLoading, setLoading] = useState(true);
+    const authToken = useSelector((state) => state.auth.authToken);
     const dispatch = useDispatch();
+    const cartItems = useSelector((state) => state.cart.items);
 
     useEffect(()=>{
        fetchData();
@@ -28,15 +32,46 @@ export default function Product_Details({ route,navigation }){
         setLoading(false);
         }
         };
+    useEffect(() => {
+    if (cartItems.length > 0) {
+      addToServerCart(cartItems, authToken)
+        .then((response) => {
+          console.log('Cart updated on server:', response);
+        })
+        .catch((error) => {
+          console.error('Error updating cart on server:', error);
+        });
+    }
+  }, [cartItems]); 
+    const handleAddToCart = () => {
+  const cartItem = {
+    id: product.id,
+    price: product.price,
     
-        const handleAddToCart = () => {
-          dispatch(addToCart(product));
-          alert('Product added to cart!');
-        };
+  };
+
+  console.log('Adding to cart:', cartItem); // Check the cart item
+
+  // Dispatch the action to add the item to the Redux store
+  dispatch(addToCart(cartItem));
+  const updatedCart = cartItems;
+
+  // Sync the updated cart with the server (this is optional based on your use case)
+  addToServerCart(updatedCart, authToken)
+    .then((response) => {
+      console.log('Cart updated on server:', response);
+      alert('Cart updated successfully!');
+    })
+    .catch((error) => {
+      console.error('Error updating cart on server:', error);
+      alert('Failed to update cart');
+    });
+};
+  
     return(
 
 
-<View style={styles.container}>
+<ScrollView>
   <View style={styles.box}>
        <Text style={styles.text2}>Product Details</Text>
    </View>
@@ -67,7 +102,7 @@ export default function Product_Details({ route,navigation }){
       </View>
 
 
-</View>
+</ScrollView>
  
     
     )
@@ -120,7 +155,7 @@ export default function Product_Details({ route,navigation }){
   
     listContainer: {
       width: "80%",
-      height: 200,
+      height: '50%',
       borderWidth: 1,
       borderColor: "black",
       padding: 20,
